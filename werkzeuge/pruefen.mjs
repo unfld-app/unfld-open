@@ -3,7 +3,7 @@
 //   Worker: Er nennt den Commit, aus dem er ausgeliefert wurde. Das ist seine eigene Angabe, siehe README.
 import { readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
-const app = 'https://dev.unfld.app/app/', here = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
+const app = 'https://www.unfld.app/', here = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
 let failed = 0
 const check = (ok, what) => { if (!ok) failed++; console.log(ok ? 'gleich  ' : 'ANDERS  ', what) }
 const load = async url => { const r = await fetch(url, { cache: 'no-store' }); if (!r.ok) throw Error(url + ': ' + r.status); return r.text() }

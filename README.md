@@ -14,7 +14,7 @@ Handy  →  Cloudflare Worker (jury.unfld.app)  →  OpenAI
 
 1. **Auf deinem Handy** zeichnet die App das Foto neu, höchstens 960 Pixel lang. Dabei verschwinden Aufnahmeort und alle anderen Metadaten. Erst wenn du auf „Von der KI-Jury bewerten lassen“ tippst, geht es los. Vorher bestätigst du beim Einschalten, dass du mindestens 16 bist und keine erkennbaren Personen fotografierst, auch nicht dich selbst. Code: [`app/jury.js`](app/jury.js), Zustimmung und Knopf: [`app/auszug.js`](app/auszug.js).
 2. **Unser Worker bei Cloudflare** nimmt Foto, Nummer der Challenge und Sprache an. Er prüft, ob es ein JPEG ist, holt den Text der Aufgabe, hängt unseren Prompt und den geheimen Schlüssel an und fragt OpenAI. Das Modell vergibt keine Punkte, es beantwortet feste Fragen zum Foto, und der Worker rechnet daraus die Punkte. Dein Foto geht dafür zweimal gleichzeitig an OpenAI: einmal mit den Fragen zur Aufgabe und einmal nur mit der Frage, ob Menschen zu sehen sind. Das Modell antwortet jeweils dreimal. Meldet OpenAI eine Störung, wiederholt der Worker den betroffenen Aufruf einmal. Er schreibt das Foto nirgends hin und hat Protokolle abgeschaltet. Code: [`worker/worker.js`](worker/worker.js), Prompt: [`worker/prompt.js`](worker/prompt.js), Einstellungen: [`worker/wrangler.toml`](worker/wrangler.toml).
-3. **Unser eigener Server** bekommt das Foto nie zu sehen. Er liefert nur die App und die Liste der Aufgaben aus.
+3. **Unser eigener Server** bekommt das Foto nie zu sehen. Die App unter [www.unfld.app](https://www.unfld.app/) kommt von Cloudflare. Von unserem Server holt der Worker nur die Liste der Aufgaben.
 
 Was der Worker sich merkt: das Datum und wie viele Fotos heute bewertet wurden, für alle zusammen. Damit niemand den Dienst überlastet, zählt Cloudflare außerdem kurz mit, wie viele Fotos von einer IP-Adresse kommen. Cloudflare betreibt die Technik dazwischen und verarbeitet deshalb Foto und IP-Adresse auf dem Weg.
 
@@ -43,7 +43,7 @@ Das sagt OpenAI, nicht wir. Gelesen am 30.12.2026, die Seiten selbst nennen kein
 
 ## Läuft wirklich dieser Code?
 
-**In der App: Das kannst du selbst nachprüfen.** Ein Browser führt aus, was er lädt, und unsere Dateien sind unverändert lesbar. `node werkzeuge/pruefen.mjs` vergleicht sie mit denen hier. Derselbe Vergleich läuft jeden Tag automatisch, zu sehen unter „Actions“.
+**In der App: Das kannst du selbst nachprüfen.** Ein Browser führt aus, was er lädt, und unsere Dateien sind unverändert lesbar. `node werkzeuge/pruefen.mjs` vergleicht die von www.unfld.app mit denen hier. Derselbe Vergleich läuft jeden Tag automatisch, zu sehen unter „Actions“.
 
 **Beim Worker: Das geht nur teilweise.** Seit dem 31.12.2026 liefern wir ihn aus dem Zweig `main` hier aus, das Protokoll dazu ist öffentlich. Unter [jury.unfld.app](https://jury.unfld.app/) nennt er den Stand, aus dem er kommt. Diese Angabe macht er aber selbst. Wer Zugang zu unserem Cloudflare-Konto hat, könnte theoretisch etwas anderes hochladen, und das könntest du von außen nicht sehen. Wenn dir das nicht reicht, lass den Schalter aus. Alle Challenges zählen auch ohne Bewertung.
 

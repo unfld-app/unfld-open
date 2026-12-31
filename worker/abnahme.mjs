@@ -1,5 +1,5 @@
 // Prüft eine veröffentlichte Jury mit sechs echten Fotos: node abnahme.mjs <adresse> <Commit>
-const base = process.argv[2], app = 'https://dev.unfld.app', id = 'bcn-casa-fuster-guide-s1'
+const base = process.argv[2], app = 'https://www.unfld.app', id = 'bcn-casa-fuster-guide-s1'
 // Dieses Foto erfüllt seinen Auftrag klar. Ein Grenzfall würde mal bestehen und mal nicht.
 const fit = 'bcn-casa-lleo-morera-guide-s6', right = 'https://img.unfld.app/commons/Casa_Lle%C3%B3_Morera_01.jpg', wrong = 'https://img.unfld.app/commons/Piramidecestia80.jpg'
 const person = 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d3/Albert_Einstein_Head.jpg/330px-Albert_Einstein_Head.jpg', colour = 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0c/Sally_Ride_%281984%29.jpg/500px-Sally_Ride_%281984%29.jpg', crowd = 'https://img.unfld.app/commons/David_10.jpg', statue = 'https://img.unfld.app/commons/Buste_de_Aleardo_Aleardi_%28parc_pincio%29.jpg'
@@ -35,8 +35,8 @@ check(stone.status === 200 && !stone.people, `Büste ${stone.status}, ${stone.sc
 check(!hit.people && !miss.people, 'ohne Personen kein Hinweis')
 const foreign = await ask({ challenge: id, image: '/9j/AAAA', lang: 'de' }, 'https://example.org')
 check(foreign.status === 403, `fremde Seite ${foreign.status}`)
-const moved = await ask({ challenge: 'gibt-es-nicht', image: '/9j/AAAA', lang: 'de' }, 'https://unfld.app')
-check(moved.status === 404 && moved.cors === 'https://unfld.app', `unfld.app darf fragen ${moved.status}`)
+const moved = await ask({ challenge: 'gibt-es-nicht', image: '/9j/AAAA', lang: 'de' }, 'https://dev.unfld.app')
+check(moved.status === 404 && moved.cors === 'https://dev.unfld.app', `dev.unfld.app darf fragen ${moved.status}`)
 const unknown = await ask({ challenge: 'gibt-es-nicht', image: '/9j/AAAA', lang: 'de' })
 check(unknown.status === 404, `unbekannte Challenge ${unknown.status}`)
 process.exit(failed ? 1 : 0)

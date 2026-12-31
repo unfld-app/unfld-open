@@ -1,4 +1,4 @@
-// Wörtliche Auszüge aus der App (https://dev.unfld.app/app/app.js), generiert. Nicht ausführbar, nur zum Lesen.
+// Wörtliche Auszüge aus der App (https://www.unfld.app/app.js), generiert. Nicht ausführbar, nur zum Lesen.
 // werkzeuge/pruefen.mjs vergleicht jeden Block mit der App, die gerade online ist.
 
 // == Zustimmung: Voreinstellung Aus, im Kids-Modus nie
