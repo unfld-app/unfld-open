@@ -1,0 +1,29 @@
+# Vergleicht, was online läuft, mit diesem Repository. Braucht keine Zugangsdaten, jeder kann es selbst ausführen.
+# Bis der Worker von hier ausgeliefert wird, startet der Vergleich nur von Hand. Danach läuft er täglich.
+name: Stimmt der Stand?
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: node --test worker/worker.test.js
+  online:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: node werkzeuge/pruefen.mjs
