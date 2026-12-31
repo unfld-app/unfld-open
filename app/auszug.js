@@ -91,7 +91,7 @@ function endTrip(){trip?.ask?.abort();trip=null;followTrip()}
 
 // == Gespeichert wird nur, was hier steht. Der Standort (state.geo) ist nicht dabei
 
-function persist(){remember();if(packs[state.city]&&state.recent[0]!==state.city)state.recent=[state.city,...state.recent.filter(c=>packs[c]&&c!==state.city)];try{const {cards,recent,guideRuns,lang,city,saved,visited,done,scores,xp,custom,completedRoutes,activeRoute,interests,name,units,tempo,travel,consent:agreed}=state;localStorage.setItem(STORE,JSON.stringify({cards,recent,guideRuns,lang,city,saved,visited,done,scores,xp,custom,completedRoutes,activeRoute,interests,name,units,tempo,travel,agreed,...(sheetUI&&{activeGuide:state.activeGuide,log:state.log,trips:state.trips,ratings:state.ratings,reports:state.reports,noticed:state.noticed})}))}catch{}keepStorage()}
+function persist(){remember();if(packs[state.city]&&state.recent[0]!==state.city)state.recent=[state.city,...state.recent.filter(c=>packs[c]&&c!==state.city)];try{const {cards,recent,guideRuns,lang,city,saved,visited,done,missed,scores,xp,custom,completedRoutes,activeRoute,interests,name,units,tempo,travel,consent:agreed}=state;localStorage.setItem(STORE,JSON.stringify({cards,recent,guideRuns,lang,city,saved,visited,done,missed,scores,xp,custom,completedRoutes,activeRoute,interests,name,units,tempo,travel,agreed,...(sheetUI&&{columns:state.columns,activeGuide:state.activeGuide,log:state.log,trips:state.trips,ratings:state.ratings,reports:state.reports,noticed:state.noticed})}))}catch{}keepStorage()}
 
 // == Foto: auswählen, erst auf Knopfdruck bewerten lassen
 
@@ -110,7 +110,7 @@ async function judgeShot(){
     if(people){mine.step='people';return renderShot()}
     Object.assign(mine,{step:'result',score,reason})
     state.scores[mine.id]=Math.max(score,state.scores[mine.id]??0)
-    if(score>=JURY_PASS&&!state.done.includes(mine.id)){mine.gained=challenges.find(c=>c.id===mine.id).xp;state.done.push(mine.id);state.xp+=mine.gained;logChallenge(mine.id)}
+    if(score>=JURY_PASS&&!state.done.includes(mine.id))mine.gained=award(mine.id)
     persist();render()
   }catch(error){
     if(shot!==mine)return
