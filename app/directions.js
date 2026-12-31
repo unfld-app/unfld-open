@@ -1,21 +1,23 @@
 // Wege zu Fuß und mit dem Rad, live berechnet auf Basis von OpenStreetMap. Der Browser fragt den Dienst direkt.
-// Es ist der Gemeinschaftsserver des FOSSGIS e.V.: höchstens eine Anfrage pro Sekunde, keine starke Nutzung, keine Garantie.
-// Für viele Nutzer braucht UNFLD einen eigenen OSRM-Server. Dann ändert sich nur diese Adresse.
-const routing='https://routing.openstreetmap.de'
+// Beides sind Gemeinschaftsserver des FOSSGIS e.V.: höchstens eine Anfrage pro Sekunde, keine starke Nutzung, keine Garantie.
+// Zu Fuß rechnet OSRM. Das Rad rechnet Valhalla, weil das Radprofil des OSRM-Servers Abschnitte mit über 60 km/h ansetzt und dafür Umwege fährt.
+// Für viele Nutzer braucht UNFLD einen eigenen Server. Dann ändern sich nur diese Adressen.
+const footUrl='https://routing.openstreetmap.de/routed-foot/route/v1/foot/', bikeUrl='https://valhalla1.openstreetmap.de/route'
 // Hauptschalter für alle. Gefragt wird nur, wenn der Nutzer zustimmt (allowed('way') in app.js).
 // Wer ihn auf false stellt, muss den Datenschutztext in legal.js anpassen.
 export let liveWays=true
-const profiles={foot:'routed-foot/route/v1/foot/',bike:'routed-bike/route/v1/bike/'}
+// use_hills: Mit dem Standardwert fährt Valhalla große Umwege um Hügel.
+const bikeOptions={bicycle_type:'City',use_hills:.8}
 const pause=1100, reach=400
 const known=new Map()
 let queue=Promise.resolve(), lastAsk=0
 
-async function request(url,signal){
+async function request(url,signal,headers){
   const wait=lastAsk+pause-Date.now()
   if(wait>0)await new Promise(ok=>setTimeout(ok,wait))
   signal?.throwIfAborted()
   lastAsk=Date.now()
-  const response=await fetch(url,{signal:signal?AbortSignal.any?.([signal,AbortSignal.timeout(8000)])??signal:AbortSignal.timeout(8000)})
+  const response=await fetch(url,{...headers&&{headers},signal:signal?AbortSignal.any?.([signal,AbortSignal.timeout(8000)])??signal:AbortSignal.timeout(8000)})
   // „Kein Weg gefunden“ kommt als 400 mit JSON.
   if(!response.ok&&response.status!==400)throw Object.assign(Error('Routing '+response.status),{status:response.status})
   return response.json()
@@ -25,20 +27,56 @@ async function request(url,signal){
 export async function askWay(points,mode,signal){
   const path=points.map(p=>p.map(n=>n.toFixed(5)).join()).join(';'), key=mode+path
   if(known.has(key))return known.get(key)
-  const url=routing+'/'+profiles[mode]+path+'?overview=false&geometries=geojson&steps=true'
+  const bike=mode==='bike', url=bike?bikeUrl+'?json='+encodeURIComponent(JSON.stringify({locations:points.map(([lon,lat])=>({lon:+lon.toFixed(5),lat:+lat.toFixed(5)})),costing:'bicycle',costing_options:{bicycle:bikeOptions}})):footUrl+path+'?overview=false&geometries=geojson&steps=true'
   // Der Server lässt einzelne Verbindungen fallen. Ein neuer Versuch hilft meist.
-  const attempt=left=>request(url,signal).catch(error=>{if(!left||signal?.aborted||error.status===429)throw error;return attempt(left-1)})
+  const attempt=left=>request(url,signal,bike&&{'X-Client-Id':'unfld.app'}).catch(error=>{if(!left||signal?.aborted||error.status===429)throw error;return attempt(left-1)})
   const job=queue.then(()=>attempt(2))
   queue=job.catch(()=>{})
   let data
   try{data=await job}catch(error){throw Object.assign(Error(error.message),{kind:'down'})}
-  if(data.code!=='Ok')throw Object.assign(Error('Routing: '+data.code),{kind:'none'})
-  const near=data.waypoints.map(w=>w.distance<=reach)
-  const legs=data.routes[0].legs.map((leg,i)=>near[i]&&near[i+1]?readLeg(leg,mode):null)
-  if(!legs.some(Boolean))throw Object.assign(Error('Kein Weg in der Nähe'),{kind:'none'})
+  if(bike?!data.trip:data.code!=='Ok')throw Object.assign(Error('Routing: '+(data.code||data.error)),{kind:'none'})
+  const near=bike?null:data.waypoints.map(w=>w.distance<=reach)
+  let odd=false
+  const legs=bike?data.trip.legs.map((raw,i)=>{
+    const leg=readBikeLeg(raw)
+    if(apart(points[i],leg.line[0])>reach||apart(points[i+1],leg.line.at(-1))>reach)return null
+    if(believable(leg,apart(points[i],points[i+1])))return leg
+    odd=true;return null
+  }):data.routes[0].legs.map((leg,i)=>near[i]&&near[i+1]?readLeg(leg,mode):null)
+  if(!legs.some(Boolean))throw Object.assign(Error(odd?'Radweg unglaubwürdig':'Kein Weg in der Nähe'),{kind:'none',odd})
   if(known.size>60)known.delete(known.keys().next().value)
   known.set(key,legs)
   return legs
+}
+// Luftlinie in Metern zwischen zwei Punkten [lon,lat], genau genug innerhalb einer Stadt.
+const apart=([a,b],[c,d])=>Math.hypot((a-c)*Math.cos(b*Math.PI/180),b-d)*111320
+// Schutz vor unsinnigen Radwegen: im Schnitt über 25 km/h, ein Abschnitt über 35 km/h oder ein absurder Umweg.
+// Die Grenze zum Umweg ist weit, weil Hügel, Flüsse und Fußgängerzonen echte Umwege erzwingen (Florenz: das 3,8-Fache der Luftlinie).
+function believable(leg,air){
+  const fast=leg.steps.some((s,i)=>{const m=(leg.steps[i+1]?.at??leg.m)-s.at;return m>150&&m/s.s>35/3.6})
+  return !fast&&leg.m/Math.max(leg.s,1)<=25/3.6&&!(air>=1000&&leg.m>air*5)
+}
+// Valhalla packt die Linie in Text: Differenzen mit sechs Nachkommastellen, Breite vor Länge.
+function unpack(shape){
+  const line=[];let i=0, lat=0, lon=0
+  const next=()=>{let shift=0, value=0, byte;do{byte=shape.charCodeAt(i++)-63;value|=(byte&31)<<shift;shift+=5}while(byte>=32);return value&1?~(value>>1):value>>1}
+  while(i<shape.length){lat+=next();lon+=next();line.push([lon/1e6,lat/1e6])}
+  return line
+}
+// Nummern der Valhalla-Anweisungen, übersetzt in die Wörter von OSRM.
+const BIKE_TURNS={9:'slight right',10:'right',11:'sharp right',12:'uturn',13:'uturn',14:'sharp left',15:'left',16:'slight left',18:'slight right',19:'slight left',20:'slight right',21:'slight left',23:'slight right',24:'slight left',37:'slight right',38:'slight left'}
+function readBikeLeg({summary,shape,maneuvers}){
+  const steps=[], line=unpack(shape);let at=0
+  for(const {type,street_names,length,time,roundabout_exit_count:exit,travel_mode} of maneuvers){
+    const kind=type<=3?'depart':type<=6?'arrive':'turn', step={type:kind,turn:kind==='turn'?BIKE_TURNS[type]||'straight':'',exit:type===26?exit:undefined,name:kind==='arrive'?'':street_names?.[0]||'',push:travel_mode==='pedestrian',at,s:time}, before=steps.at(-1)
+    // Die Ausfahrt (27) gehört zum Kreisverkehr davor. Geradeaus auf derselben Straße ist keine Anweisung.
+    const out=type===27&&before?.exit, same=kind==='turn'&&step.turn==='straight'&&!step.exit&&step.name===before?.name&&step.push===before?.push
+    if(out||same){before.s+=time;if(out)before.name=step.name||before.name}
+    else steps.push(step)
+    at+=length*1000
+  }
+  if(line.length===1)line.push(line[0])
+  return {mode:'bike',m:summary.length*1000,s:summary.time,line,steps}
 }
 function readLeg(leg,mode){
   const line=[], steps=[];let at=0

@@ -37,8 +37,8 @@ Das sagt OpenAI, nicht wir. Gelesen am 30.12.2026, die Seiten selbst nennen kein
 ## Dein Standort
 
 1. **Dein Browser fragt dich**, bevor die App den Standort bekommt. Die App benutzt ihn für Entfernung und Richtung und speichert ihn nicht. Code: `position`, `startTrip` und `persist` in [`app/auszug.js`](app/auszug.js).
-2. **Den Weg berechnet** ein Dienst des FOSSGIS e.V. auf Basis von OpenStreetMap, aber nur mit eingeschaltetem Schalter. Er bekommt von deinem Browser direkt deinen Standort auf etwa einen Meter genau, dein Ziel und deine IP-Adresse. Weichst du mehr als 50 Meter ab, schickt die App den Standort erneut, höchstens alle 20 Sekunden. Unser Server ist nicht beteiligt. Code: [`app/directions.js`](app/directions.js) und `routeTrip`, `moved` in [`app/auszug.js`](app/auszug.js).
-3. **Der Dienst [protokolliert Anfragen](https://routing.openstreetmap.de/about.html).** Wie lange, wissen wir nicht.
+2. **Den Weg berechnet** ein Dienst des FOSSGIS e.V. auf Basis von OpenStreetMap, aber nur mit eingeschaltetem Schalter: zu Fuß `routing.openstreetmap.de`, mit dem Rad `valhalla1.openstreetmap.de`. Er bekommt von deinem Browser direkt deinen Standort auf etwa einen Meter genau, dein Ziel und deine IP-Adresse. Weichst du mehr als 50 Meter ab, schickt die App den Standort erneut, höchstens alle 20 Sekunden. Unser Server ist nicht beteiligt. Code: [`app/directions.js`](app/directions.js) und `routeTrip`, `moved` in [`app/auszug.js`](app/auszug.js).
+3. **Der Dienst für Fußwege [protokolliert Anfragen](https://routing.openstreetmap.de/about.html).** Beim Dienst für Radwege gehen wir davon aus und haben bei den Betreuern nachgefragt. Wie lange, wissen wir nicht.
 4. **Die Karte** kommt von OpenFreeMap. Sie bekommt keine Koordinaten von uns, sieht aber, welchen Ausschnitt du lädst. Nutzt du deinen Standort, ist das deine Umgebung.
 
 ## Läuft wirklich dieser Code?
@@ -56,5 +56,5 @@ Fehler oder Fragen gern an service@unfld.app. Schlüssel und Passwörter stehen 
 UNFLD is a free alpha test. Two features send data to other services, and both stay off until you switch them on.
 
 - **Photo:** your phone redraws the photo (960 px at most, no metadata) and sends it to our Cloudflare Worker, which adds the task and the secret key, asks OpenAI fixed questions about it and works out the score from the answers. It is sent twice at the same time, once for the task and once only to ask whether people are visible. If OpenAI reports an outage, the affected request is repeated once. The Worker does not store or log the photo, and our own server never receives it. OpenAI says it does not train on API data and keeps abuse monitoring logs for up to 30 days, longer in some cases.
-- **Location:** your browser sends your location and destination straight to the routing service of FOSSGIS e.V., which logs requests. We do not know for how long.
+- **Location:** your browser sends your location and destination straight to the routing services of FOSSGIS e.V.: `routing.openstreetmap.de` on foot, `valhalla1.openstreetmap.de` by bike. The first logs requests, and we assume the second does too. We do not know for how long.
 - **Is this the code that runs?** For the app you can check it yourself with `node werkzeuge/pruefen.mjs`. The Worker is deployed from this repository and reports its commit, but that is its own statement and not proof.

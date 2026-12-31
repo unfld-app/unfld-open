@@ -65,7 +65,7 @@ async function routeTrip(moving=false){
     console.warn('Hinweg:',error)
     // Unterwegs bleibt der bisherige Weg stehen.
     if(moving)return
-    mine.status=error.kind==='none'?'none':'down'
+    mine.status=error.kind==='none'?'none':'down';mine.odd=error.odd
   }
   if(!moving)cameraKey=''
   showTrip();followTrip()
