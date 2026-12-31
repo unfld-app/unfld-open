@@ -11,7 +11,8 @@ const KEEP_BRIEFS = 600_000
 
 export default {
   async fetch(request, env) {
-    const cors = { 'Access-Control-Allow-Origin': env.ORIGIN, 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400', Vary: 'Origin' }
+    const [first] = origins(env), from = request.headers.get('Origin')
+    const cors = { 'Access-Control-Allow-Origin': origins(env).includes(from) ? from : first, 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400', Vary: 'Origin' }
     // Im Browser geöffnet zeigt die Adresse, welcher Stand aus dem öffentlichen Repository gerade läuft.
     if (request.method === 'GET') return Response.json({ dienst: 'UNFLD Foto-Jury', stand: env.STAND, quelltext: env.QUELLTEXT + '/tree/' + env.STAND + '/worker' }, { headers: { 'Cache-Control': 'no-store' } })
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors })
@@ -20,9 +21,12 @@ export default {
   }
 }
 
+// Adressen, unter denen die App läuft, durch Leerzeichen getrennt.
+const origins = env => env.ORIGINS.split(' ')
+
 async function judge(request, env) {
   if (request.method !== 'POST') return { status: 405, error: 'Nur POST' }
-  if (request.headers.get('Origin') !== env.ORIGIN) return { status: 403, error: 'Nur aus der UNFLD-App' }
+  if (!origins(env).includes(request.headers.get('Origin'))) return { status: 403, error: 'Nur aus der UNFLD-App' }
   if (Number(request.headers.get('Content-Length')) > MAX_BODY) return { status: 413, error: 'Foto zu groß' }
   const { success } = await env.PER_MINUTE.limit({ key: request.headers.get('CF-Connecting-IP') || '-' })
   if (!success) return { status: 429, error: 'Zu viele Fotos in kurzer Zeit' }

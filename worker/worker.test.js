@@ -10,7 +10,7 @@ function setup({ reply = { match: 'ja', complete: 'fast', view: 'ja', reason: 'N
   let left = perMinute
   const day = new DayCounter({ storage: { get: async k => store.get(k), put: async (k, v) => { store.set(k, v) } } })
   const env = {
-    MODEL: 'gpt-6-luna', BRIEFS: 'https://app.test/jury.json', ORIGIN, DAILY_LIMIT: limit, OPENAI_JURY_KEY: 'sk-GEHEIM',
+    MODEL: 'gpt-6-luna', BRIEFS: 'https://app.test/jury.json', ORIGINS: ORIGIN + ' https://unfld.app', DAILY_LIMIT: limit, OPENAI_JURY_KEY: 'sk-GEHEIM',
     PER_MINUTE: { limit: async () => ({ success: left-- > 0 }) },
     DAY: { idFromName: name => name, get: () => ({ fetch: url => day.fetch(new Request(url)) }) }
   }
@@ -58,6 +58,14 @@ test('weist alles andere ab, ohne das Modell zu fragen', async () => {
   assert.equal((await worker.fetch(new Request('https://jury.test/', { method: 'PUT' }), env)).status, 405)
   assert.equal((await worker.fetch(new Request('https://jury.test/', { method: 'OPTIONS' }), env)).status, 204)
   assert.equal(asked.length, 0)
+})
+
+test('beide Adressen der App dürfen fragen, ähnliche nicht', async () => {
+  const { env, post } = setup(), second = await post({}, { Origin: 'https://unfld.app' })
+  assert.deepEqual([second.status, second.cors], [200, 'https://unfld.app'])
+  for (const Origin of ['https://www.unfld.app', 'https://unfld.app.example.org', 'http://unfld.app', 'null', '']) assert.equal((await post({}, { Origin })).status, 403)
+  const asked = await worker.fetch(new Request('https://jury.test/', { method: 'OPTIONS', headers: { Origin: 'https://unfld.app' } }), env)
+  assert.deepEqual([asked.status, asked.headers.get('Access-Control-Allow-Origin')], [204, 'https://unfld.app'])
 })
 
 test('zeigt den laufenden Stand und verrät dabei nichts', async () => {

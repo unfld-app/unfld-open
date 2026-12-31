@@ -33,6 +33,8 @@ check(stone.status === 200 && !stone.people, `Büste ${stone.status}, ${stone.sc
 check(!hit.people && !miss.people, 'ohne Personen kein Hinweis')
 const foreign = await ask({ challenge: id, image: '/9j/AAAA', lang: 'de' }, 'https://example.org')
 check(foreign.status === 403, `fremde Seite ${foreign.status}`)
+const moved = await ask({ challenge: 'gibt-es-nicht', image: '/9j/AAAA', lang: 'de' }, 'https://unfld.app')
+check(moved.status === 404 && moved.cors === 'https://unfld.app', `unfld.app darf fragen ${moved.status}`)
 const unknown = await ask({ challenge: 'gibt-es-nicht', image: '/9j/AAAA', lang: 'de' })
 check(unknown.status === 404, `unbekannte Challenge ${unknown.status}`)
 process.exit(failed ? 1 : 0)
