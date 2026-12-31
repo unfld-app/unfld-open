@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import worker, { DayCounter, findBrief, parseVerdict } from './worker.js'
+import worker, { DayCounter, findBrief, middle, parseVerdict } from './worker.js'
 
 const ORIGIN = 'https://dev.unfld.app', JPEG = '/9j/' + 'A'.repeat(200)
 const BRIEFS = { 'x-s2': { scene: 'Dom "},{" {Florenz}', task: ['Fotografiere das Portal', 'Photograph the gate'] }, 'nur-de': { scene: 'Bar', task: ['Theke im Schatten', ''], motif: true } }
 
-function setup({ reply = { score: 8, reason: 'Nice {arch}!' }, status = 200, limit = 2000, perMinute = 99 } = {}) {
+function setup({ reply = { match: 'ja', complete: 'fast', view: 'ja', reason: 'Nice {arch}!' }, status = 200, limit = 2000, perMinute = 99 } = {}) {
   const asked = [], store = new Map()
   let left = perMinute
   const day = new DayCounter({ storage: { get: async k => store.get(k), put: async (k, v) => { store.set(k, v) } } })
@@ -33,7 +33,7 @@ test('bewertet das Foto und legt bei OpenAI nichts ab', async () => {
   assert.equal(url, 'https://api.openai.com/v1/chat/completions')
   assert.deepEqual([body.model, body.reasoning_effort, body.store], ['gpt-6-luna', 'none', false])
   assert.ok(text.text.includes('Photograph the gate') && text.text.includes('Answer in English') && !text.text.includes('Fotografiere das Portal') && !text.text.includes('Referenzbild'))
-  assert.ok(text.text.includes(BRIEFS['x-s2'].scene) && text.text.includes('"score": <ganze Zahl 0-10>'))
+  assert.ok(text.text.includes(BRIEFS['x-s2'].scene) && text.text.includes('"match": ""'))
   assert.equal(photo.image_url.url, 'data:image/jpeg;base64,' + JPEG)
 })
 
@@ -84,18 +84,35 @@ test('Fehler des Anbieters verraten nichts und niemand schreibt ins Protokoll', 
   assert.ok(logs.every(log => log.mock.callCount() === 0))
 })
 
-test('Personen im Bild: keine Punkte, nichts über die Person', async () => {
-  const { asked, post } = setup({ reply: { people: true, score: 9, reason: 'Der Mann mit Hut' } }), answer = JSON.parse((await post()).text)
-  assert.deepEqual([answer.score, answer.people, /Hut/.test(answer.reason), /People are not allowed/.test(answer.reason)], [0, true, false, true])
-  assert.match(asked[0].body.messages[0].content[0].text, /Fotos mit Menschen sind in dieser App nicht erlaubt/)
-  assert.equal('people' in parseVerdict('{"people": false, "score": 7, "reason": "a"}'), false)
+test('eine Störung beim Anbieter wird genau einmal wiederholt', async () => {
+  const down = setup({ status: 503 })
+  assert.deepEqual([(await down.post()).status, down.asked.length], [502, 2])
+  const refused = setup({ status: 400 })
+  assert.deepEqual([(await refused.post()).status, refused.asked.length], [502, 1])
 })
 
-test('Punkte bleiben zwischen 0 und 10', () => {
-  assert.equal(parseVerdict('{"score": 11, "reason": "a"}').score, 10)
-  assert.equal(parseVerdict('{"score": "7", "reason": "a"}').score, 7)
-  assert.equal(parseVerdict('{"score": -2, "reason": "a"}').score, 0)
-  assert.equal(parseVerdict('{"reason": "a"}').status, 502)
+test('Personen im Bild: keine Punkte, nichts über die Person', async () => {
+  const { asked, post } = setup({ reply: { people: 'nah', score: 9, reason: 'Der Mann mit Hut' } }), answer = JSON.parse((await post()).text)
+  assert.deepEqual([answer.score, answer.people, /Hut/.test(answer.reason), /People are not allowed/.test(answer.reason)], [0, true, false, true])
+  assert.match(asked[0].body.messages[0].content[0].text, /Sind echte Menschen zu sehen/)
+  assert.equal('people' in parseVerdict('{"people": "klein", "match": "ja", "reason": "a"}'), false)
+})
+
+test('der Code rechnet die Punkte: falsches Motiv unter fehlendem Detail unter geschafft', () => {
+  const rate = (more = {}) => parseVerdict(JSON.stringify({ match: 'ja', detail: 'keins', complete: 'ja', view: 'ja', reason: 'a', ...more })).score
+  assert.deepEqual([rate({ strong: true }), rate(), rate({ complete: 'fast', view: 'fast' }), rate({ complete: 'nein' }), rate({ complete: 'nein', view: 'nein' })], [10, 9, 7, 6, 4])
+  assert.deepEqual([rate({ detail: 'deutlich' }), rate({ detail: 'fehlt' }), rate({ detail: 'fehlt', view: 'nein' }), rate({ match: 'nein' }), rate({ screen: true })], [9, 4, 3, 1, 1])
+  // Punkte, die das Modell selbst nennt, zählen nicht.
+  assert.equal(rate({ match: 'nein', score: 10 }), 1)
+  for (const broken of ['{"score": 7, "reason": "a"}', '{"match": "ja"}', 'null', '']) assert.equal(parseVerdict(broken).status, 502)
+})
+
+test('die mittlere von drei Antworten zählt', () => {
+  const v = score => ({ score, reason: 'r' + score }), person = { score: 0, reason: 'p', people: true }, bad = { status: 502, error: 'x' }
+  assert.deepEqual([middle([v(9), v(3), v(8)]).reason, middle([v(9), bad, v(3)]).reason, middle([bad, bad, v(7)]).reason], ['r8', 'r3', 'r7'])
+  assert.deepEqual([middle([person, person, v(9)]).people, middle([person, v(9), v(8)]).reason], [true, 'r8'])
+  assert.deepEqual([middle([v(1), v(1), v(9)]).score, middle([v(1), v(1), v(1)]).score], [9, 1])
+  assert.deepEqual([middle([bad, bad]).status, middle([]).status], [502, 502])
 })
 
 test('findet jeden Auftrag in der großen Datei', () => {

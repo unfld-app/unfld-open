@@ -4,7 +4,7 @@
 // Der Aufruf braucht keinen Schlüssel, weil die App öffentlich im Browser läuft. Damit daraus kein offener
 // Zugang zum Modell wird, schickt die App nur Challenge-ID, Sprache und JPEG, nie einen Prompt.
 // Szene und Auftrag holt der Worker aus der veröffentlichten App (jury.json).
-import { prompt } from './prompt.js'
+import { FORMAT, points, prompt } from './prompt.js'
 
 const MAX_BODY = 1_500_000 // Base64, rund 1 MB JPEG
 const KEEP_BRIEFS = 600_000
@@ -41,23 +41,41 @@ async function judge(request, env) {
   // Erst hier zählen: Ungültige Anfragen kosten nichts.
   const day = await env.DAY.get(env.DAY.idFromName('alle')).fetch('https://day/?limit=' + env.DAILY_LIMIT)
   if (!day.ok) return { status: 429, error: 'Tageslimit erreicht' }
+  return score(brief, image, lang, env)
+}
 
-  const response = await fetch('https://api.openai.com/v1/chat/completions', {
+// Eigene Funktion, damit unsere Vergleichsmessung genau das misst, was die App bekommt.
+export async function score(brief, image, lang, env) {
+  const ask = () => fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + env.OPENAI_JURY_KEY, 'Content-Type': 'application/json' },
     signal: AbortSignal.timeout(30_000),
     body: JSON.stringify({
-      model: env.MODEL, reasoning_effort: 'none', max_completion_tokens: 1024, store: false,
+      model: env.MODEL, reasoning_effort: 'none', max_completion_tokens: 1024, store: false, n: 3, response_format: FORMAT,
       messages: [{ role: 'user', content: [
         { type: 'text', text: prompt(brief, lang) },
         { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + image } }
       ] }]
     })
   })
+  let response = await ask()
+  // Eine Störung beim Anbieter dauert oft nur einen Moment.
+  if (response.status >= 500) response = await ask()
   // Nur der Status, nie der Text des Anbieters: Er kann Teile des Schlüssels enthalten.
   if (!response.ok) return { status: 502, error: 'Bewertung fehlgeschlagen (' + response.status + ')' }
-  return parseVerdict((await response.json()).choices?.[0]?.message?.content, lang)
+  return middle(((await response.json()).choices ?? []).map(choice => { try { return parseVerdict(choice.message?.content, lang) } catch { return UNREADABLE } }))
 }
+
+// Das Modell antwortet dreimal auf dasselbe Foto, es zählt die mittlere Antwort. So entscheidet kein Ausreißer.
+// „Falsches Motiv“ (1 Punkt) zählt nur einstimmig: Das Modell erkennt richtige Orte manchmal nicht wieder.
+export function middle(verdicts) {
+  const good = verdicts.filter(v => !v.error), people = good.filter(v => v.people)
+  if (!good.length) return UNREADABLE
+  if (people.length * 2 > good.length) return people[0]
+  const seen = good.filter(v => !v.people), right = seen.filter(v => v.score > 1), rest = (right.length ? right : seen).sort((a, b) => a.score - b.score)
+  return rest[(rest.length - 1) >> 1]
+}
+const UNREADABLE = { status: 502, error: 'Bewertung nicht lesbar' }
 
 const NO_PEOPLE = {
   de: 'Da ist jemand im Bild. Personen sind hier nicht erlaubt, deshalb gibt es keine Punkte. Versuch es gern noch einmal, nur mit dem Ort.',
@@ -65,11 +83,11 @@ const NO_PEOPLE = {
 }
 export function parseVerdict(content, lang = 'de') {
   const data = JSON.parse(/\{[^]*\}/.exec(content || '')?.[0] ?? 'null')
-  const score = Math.round(Number(data?.score ?? NaN)), reason = String(data?.reason ?? '').trim()
-  if (!Number.isFinite(score) || !reason) return { status: 502, error: 'Bewertung nicht lesbar' }
+  const score = points(data ?? {}), reason = String(data?.reason ?? '').trim()
   // Personen sind nicht erlaubt: keine Punkte, und der Text des Modells über das Foto geht nicht weiter.
-  if (data.people === true) return { score: 0, reason: NO_PEOPLE[lang] || NO_PEOPLE.de, people: true }
-  return { score: Math.max(0, Math.min(10, score)), reason: reason.slice(0, 600) }
+  if (data?.people === 'nah') return { score: 0, reason: NO_PEOPLE[lang] || NO_PEOPLE.de, people: true }
+  if (!Number.isFinite(score) || !reason) return UNREADABLE
+  return { score, reason: reason.slice(0, 600) }
 }
 
 let briefs = { text: '', at: 0 }

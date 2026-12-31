@@ -19,8 +19,7 @@ for (let i = 0; i < 60; i++) { if (await fetch(base).then(r => r.json()).then(r 
 const stand = await fetch(base).then(r => r.json()).then(r => r.stand, () => '')
 check(stand === process.argv[3], 'Stand ' + stand)
 const hit = await ask({ challenge: id, image: await photo(right), lang: 'de' })
-// Das Foto schneidet den Eingang an und schwankt auch mit dem alten Prompt zwischen 4 und 6. Geprüft wird: Ort erkannt.
-check(hit.status === 200 && hit.score >= 4 && hit.cors === app, `passend ${hit.status}, ${hit.score}/10, ${hit.ms} ms: ${hit.reason ?? hit.error}`)
+check(hit.status === 200 && hit.score >= 5 && hit.cors === app, `passend ${hit.status}, ${hit.score}/10, ${hit.ms} ms: ${hit.reason ?? hit.error}`)
 const miss = await ask({ challenge: id, image: await photo(wrong), lang: 'en' })
 check(miss.status === 200 && miss.score <= 3, `falsch ${miss.status}, ${miss.score}/10, ${miss.ms} ms: ${miss.reason ?? miss.error}`)
 // Ein gemeinfreies Porträt eines Verstorbenen, Besucher dicht vor dem David und eine Büste: Nur die Büste zeigt keinen Menschen.
