@@ -31,5 +31,8 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_SEND_METRICS: "false"
-        run: npx wrangler deploy --domain jury.unfld.app --var "STAND:$GITHUB_SHA" --var "QUELLTEXT:https://github.com/$GITHUB_REPOSITORY"
+        # Das Protokoll ist öffentlich, deshalb werden E-Mail-Adressen und der Name des Cloudflare-Kontos ausgeblendet.
+        run: |
+          set -o pipefail
+          npx wrangler deploy --domain jury.unfld.app --var "STAND:$GITHUB_SHA" --var "QUELLTEXT:https://github.com/$GITHUB_REPOSITORY" 2>&1 | sed -E "s/[^[:space:]]+@[^[:space:]]+/***/g; s/[A-Za-z0-9-]+\.workers\.dev/***.workers.dev/g"
       - run: node abnahme.mjs https://jury.unfld.app "$GITHUB_SHA"
