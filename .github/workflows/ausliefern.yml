@@ -1,4 +1,4 @@
-# Einziger Weg, den Worker jury.unfld.app zu ändern. Liefert ihn aus: main → Tests → Cloudflare → Abnahme mit fünf echten Fotos.
+# Einziger Weg, den Worker jury.unfld.app zu ändern. Liefert ihn aus: main → Tests → Cloudflare → Abnahme mit sechs echten Fotos.
 name: Worker ausliefern
 on:
   push:

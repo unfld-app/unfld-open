@@ -79,7 +79,7 @@ test('Grenzen je Minute und Tag', async () => {
   assert.deepEqual([(await minute.post()).status, (await minute.post()).status], [200, 429])
   const day = setup({ limit: 2 })
   assert.deepEqual([(await day.post()).status, (await day.post()).status, (await day.post()).status], [200, 200, 429])
-  assert.equal(day.asked.length, 2)
+  assert.equal(day.asked.length, 4)
 })
 
 test('Fehler des Anbieters verraten nichts und niemand schreibt ins Protokoll', async t => {
@@ -94,9 +94,20 @@ test('Fehler des Anbieters verraten nichts und niemand schreibt ins Protokoll', 
 
 test('eine Störung beim Anbieter wird genau einmal wiederholt', async () => {
   const down = setup({ status: 503 })
-  assert.deepEqual([(await down.post()).status, down.asked.length], [502, 2])
+  assert.deepEqual([(await down.post()).status, down.asked.length], [502, 4])
   const refused = setup({ status: 400 })
-  assert.deepEqual([(await refused.post()).status, refused.asked.length], [502, 1])
+  assert.deepEqual([(await refused.post()).status, refused.asked.length], [502, 2])
+})
+
+test('eine einzige von drei Stimmen für eine Person genügt', async () => {
+  const { post } = setup(), judge = globalThis.fetch
+  let votes = ['klein', 'nah', 'keine']
+  globalThis.fetch = async (url, init) => init?.body?.includes('"name":"people"') ? Response.json({ choices: votes.map(people => ({ message: { content: JSON.stringify({ people }) } })) }) : judge(url, init)
+  assert.deepEqual([JSON.parse((await post()).text).score, JSON.parse((await post()).text).people], [0, true])
+  votes = ['klein', 'klein', 'keine']
+  assert.equal(JSON.parse((await post()).text).score, 8)
+  votes = []
+  assert.equal((await post()).status, 502)
 })
 
 test('Personen im Bild: keine Punkte, nichts über die Person', async () => {

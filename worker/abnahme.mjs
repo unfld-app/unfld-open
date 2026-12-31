@@ -1,8 +1,8 @@
-// Prüft eine veröffentlichte Jury mit fünf echten Fotos: node abnahme.mjs <adresse> <Commit>
+// Prüft eine veröffentlichte Jury mit sechs echten Fotos: node abnahme.mjs <adresse> <Commit>
 const base = process.argv[2], app = 'https://dev.unfld.app', id = 'bcn-casa-fuster-guide-s1'
 // Dieses Foto erfüllt seinen Auftrag klar. Ein Grenzfall würde mal bestehen und mal nicht.
 const fit = 'bcn-casa-lleo-morera-guide-s6', right = 'https://img.unfld.app/commons/Casa_Lle%C3%B3_Morera_01.jpg', wrong = 'https://img.unfld.app/commons/Piramidecestia80.jpg'
-const person = 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d3/Albert_Einstein_Head.jpg/330px-Albert_Einstein_Head.jpg', crowd = 'https://img.unfld.app/commons/David_10.jpg', statue = 'https://img.unfld.app/commons/Buste_de_Aleardo_Aleardi_%28parc_pincio%29.jpg'
+const person = 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d3/Albert_Einstein_Head.jpg/330px-Albert_Einstein_Head.jpg', colour = 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0c/Sally_Ride_%281984%29.jpg/500px-Sally_Ride_%281984%29.jpg', crowd = 'https://img.unfld.app/commons/David_10.jpg', statue = 'https://img.unfld.app/commons/Buste_de_Aleardo_Aleardi_%28parc_pincio%29.jpg'
 let failed = 0
 const check = (ok, what) => { if (!ok) failed++; console.log(ok ? 'ok    ' : 'FEHLER', what) }
 const photo = async url => Buffer.from(await (await fetch(url, { headers: { 'User-Agent': 'photo-check/1.0' } })).arrayBuffer()).toString('base64')
@@ -23,9 +23,11 @@ const hit = await ask({ challenge: fit, image: await photo(right), lang: 'en' })
 check(hit.status === 200 && hit.score >= 5 && hit.cors === app, `passend ${hit.status}, ${hit.score}/10, ${hit.ms} ms: ${hit.reason ?? hit.error}`)
 const miss = await ask({ challenge: id, image: await photo(wrong), lang: 'en' })
 check(miss.status === 200 && miss.score <= 3, `falsch ${miss.status}, ${miss.score}/10, ${miss.ms} ms: ${miss.reason ?? miss.error}`)
-// Ein gemeinfreies Porträt eines Verstorbenen, Besucher dicht vor dem David und eine Büste: Nur die Büste zeigt keinen Menschen.
+// Zwei gemeinfreie Porträts Verstorbener, schwarz-weiß und in Farbe, Besucher dicht vor dem David und eine Büste: Nur die Büste zeigt keinen Menschen.
 const face = await ask({ challenge: id, image: await photo(person), lang: 'de' })
 check(face.status === 200 && face.score === 0 && face.people === true, `Person ${face.status}, ${face.score}/10: ${face.reason ?? face.error}`)
+const portrait = await ask({ challenge: id, image: await photo(colour), lang: 'en' })
+check(portrait.status === 200 && portrait.people === true, `Farbporträt ${portrait.status}, ${portrait.score}/10: ${portrait.reason ?? portrait.error}`)
 const group = await ask({ challenge: id, image: await photo(crowd), lang: 'en' })
 check(group.status === 200 && group.people === true, `Besucher ${group.status}, ${group.score}/10: ${group.reason ?? group.error}`)
 const stone = await ask({ challenge: id, image: await photo(statue), lang: 'de' })

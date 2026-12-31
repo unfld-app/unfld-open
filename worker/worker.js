@@ -4,7 +4,7 @@
 // Der Aufruf braucht keinen Schlüssel, weil die App öffentlich im Browser läuft. Damit daraus kein offener
 // Zugang zum Modell wird, schickt die App nur Challenge-ID, Sprache und JPEG, nie einen Prompt.
 // Szene und Auftrag holt der Worker aus der veröffentlichten App (jury.json).
-import { FORMAT, points, prompt } from './prompt.js'
+import { FORMAT, PEOPLE, PEOPLE_FORMAT, points, prompt } from './prompt.js'
 
 const MAX_BODY = 1_500_000 // Base64, rund 1 MB JPEG
 const KEEP_BRIEFS = 600_000
@@ -50,24 +50,37 @@ async function judge(request, env) {
 
 // Eigene Funktion, damit unsere Vergleichsmessung genau das misst, was die App bekommt.
 export async function score(brief, image, lang, env) {
-  const ask = () => fetch('https://api.openai.com/v1/chat/completions', {
+  // Zwei getrennte Fragen zum selben Foto, gleichzeitig gestellt: Wie gut trifft es den Auftrag? Und ist jemand zu sehen?
+  const [verdicts, people] = await Promise.all([ask(prompt(brief, lang), FORMAT, image, env), ask(PEOPLE, PEOPLE_FORMAT, image, env)])
+  // Ohne Antwort auf die zweite Frage gibt es keine Bewertung.
+  const failed = [verdicts, people].find(answer => answer.error)
+  if (failed) return failed
+  // Hier genügt eine von drei Antworten: Lieber einmal zu oft ablehnen, als jemanden zu beschreiben.
+  if (people.some(text => /"nah"/.test(text))) return nobody(lang)
+  return middle(verdicts.map(text => { try { return parseVerdict(text, lang) } catch { return UNREADABLE } }))
+}
+
+// Liefert die Texte der drei Antworten oder {status, error}.
+async function ask(text, format, image, env) {
+  const send = () => fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + env.OPENAI_JURY_KEY, 'Content-Type': 'application/json' },
-    signal: AbortSignal.timeout(30_000),
+    signal: AbortSignal.timeout(15_000),
     body: JSON.stringify({
-      model: env.MODEL, reasoning_effort: 'none', max_completion_tokens: 1024, store: false, n: 3, response_format: FORMAT,
+      model: env.MODEL, reasoning_effort: 'none', max_completion_tokens: 1024, store: false, n: 3, response_format: format,
       messages: [{ role: 'user', content: [
-        { type: 'text', text: prompt(brief, lang) },
+        { type: 'text', text },
         { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + image } }
       ] }]
     })
   })
-  let response = await ask()
+  let response = await send()
   // Eine Störung beim Anbieter dauert oft nur einen Moment.
-  if (response.status >= 500) response = await ask()
+  if (response.status >= 500) response = await send()
   // Nur der Status, nie der Text des Anbieters: Er kann Teile des Schlüssels enthalten.
   if (!response.ok) return { status: 502, error: 'Bewertung fehlgeschlagen (' + response.status + ')' }
-  return middle(((await response.json()).choices ?? []).map(choice => { try { return parseVerdict(choice.message?.content, lang) } catch { return UNREADABLE } }))
+  const texts = ((await response.json()).choices ?? []).map(choice => choice.message?.content ?? '')
+  return texts.length ? texts : UNREADABLE
 }
 
 // Das Modell antwortet dreimal auf dasselbe Foto, es zählt die mittlere Antwort. So entscheidet kein Ausreißer.
@@ -85,11 +98,12 @@ const NO_PEOPLE = {
   de: 'Da ist jemand im Bild. Personen sind hier nicht erlaubt, deshalb gibt es keine Punkte. Versuch es gern noch einmal, nur mit dem Ort.',
   en: 'There is someone in the picture. People are not allowed here, so there are no points. Feel free to try again with just the place.'
 }
+const nobody = lang => ({ score: 0, reason: NO_PEOPLE[lang] || NO_PEOPLE.de, people: true })
 export function parseVerdict(content, lang = 'de') {
   const data = JSON.parse(/\{[^]*\}/.exec(content || '')?.[0] ?? 'null')
   const score = points(data ?? {}), reason = String(data?.reason ?? '').trim()
   // Personen sind nicht erlaubt: keine Punkte, und der Text des Modells über das Foto geht nicht weiter.
-  if (data?.people === 'nah') return { score: 0, reason: NO_PEOPLE[lang] || NO_PEOPLE.de, people: true }
+  if (data?.people === 'nah') return nobody(lang)
   if (!Number.isFinite(score) || !reason) return UNREADABLE
   return { score, reason: reason.slice(0, 600) }
 }
