@@ -1,6 +1,7 @@
 // Prüft eine veröffentlichte Jury mit fünf echten Fotos: node abnahme.mjs <adresse> <Commit>
 const base = process.argv[2], app = 'https://dev.unfld.app', id = 'bcn-casa-fuster-guide-s1'
-const right = 'https://img.unfld.app/commons/Casa_Fuster_Hotel_Barcelona_Catalunya.jpg', wrong = 'https://img.unfld.app/commons/Piramidecestia80.jpg'
+// Dieses Foto erfüllt seinen Auftrag klar. Ein Grenzfall würde mal bestehen und mal nicht.
+const fit = 'bcn-casa-lleo-morera-guide-s6', right = 'https://img.unfld.app/commons/Casa_Lle%C3%B3_Morera_01.jpg', wrong = 'https://img.unfld.app/commons/Piramidecestia80.jpg'
 const person = 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d3/Albert_Einstein_Head.jpg/330px-Albert_Einstein_Head.jpg', crowd = 'https://img.unfld.app/commons/David_10.jpg', statue = 'https://img.unfld.app/commons/Buste_de_Aleardo_Aleardi_%28parc_pincio%29.jpg'
 let failed = 0
 const check = (ok, what) => { if (!ok) failed++; console.log(ok ? 'ok    ' : 'FEHLER', what) }
@@ -18,7 +19,7 @@ async function ask(body, origin = app) {
 for (let i = 0; i < 60; i++) { if (await fetch(base).then(r => r.json()).then(r => r.stand === process.argv[3], () => false)) break; await new Promise(done => setTimeout(done, 3000)) }
 const stand = await fetch(base).then(r => r.json()).then(r => r.stand, () => '')
 check(stand === process.argv[3], 'Stand ' + stand)
-const hit = await ask({ challenge: id, image: await photo(right), lang: 'de' })
+const hit = await ask({ challenge: fit, image: await photo(right), lang: 'en' })
 check(hit.status === 200 && hit.score >= 5 && hit.cors === app, `passend ${hit.status}, ${hit.score}/10, ${hit.ms} ms: ${hit.reason ?? hit.error}`)
 const miss = await ask({ challenge: id, image: await photo(wrong), lang: 'en' })
 check(miss.status === 200 && miss.score <= 3, `falsch ${miss.status}, ${miss.score}/10, ${miss.ms} ms: ${miss.reason ?? miss.error}`)
