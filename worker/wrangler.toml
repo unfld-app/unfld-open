@@ -11,7 +11,7 @@ enabled = false
 [vars]
 MODEL = "gpt-6-luna"
 BRIEFS = "https://dev.unfld.app/app/jury.json"
-ORIGINS = "https://dev.unfld.app https://unfld.app"
+ORIGINS = "https://dev.unfld.app https://unfld.app https://neu.unfld.app"
 DAILY_LIMIT = 2000
 # STAND (der Commit) und QUELLTEXT (dieses Repository) setzt ausliefern.yml.
 
