@@ -43,13 +43,9 @@ Das sagt OpenAI, nicht wir. Gelesen am 30.12.2026, die Seiten selbst nennen kein
 
 ## Läuft wirklich dieser Code?
 
-**In der App: Das kannst du selbst nachprüfen.** Ein Browser führt aus, was er lädt, und unsere Dateien sind unverändert lesbar. `node werkzeuge/pruefen.mjs` vergleicht sie mit denen hier. Künftig läuft derselbe Vergleich jeden Tag automatisch, zu sehen unter „Actions“.
+**In der App: Das kannst du selbst nachprüfen.** Ein Browser führt aus, was er lädt, und unsere Dateien sind unverändert lesbar. `node werkzeuge/pruefen.mjs` vergleicht sie mit denen hier. Derselbe Vergleich läuft jeden Tag automatisch, zu sehen unter „Actions“.
 
-**Beim Worker: Das geht nur teilweise.**
-
-> **Stand 31.12.2026: noch nicht umgestellt.** Der laufende Worker wird noch aus einem internen Repository ausgeliefert. Prüfung des Fotos, Prompt und Weitergabe an OpenAI sind dort gleich. Hier ist nur neu, dass er seinen Stand anzeigt. Bis zur Umstellung meldet der Vergleich beim Worker deshalb „ANDERS“.
-
-Nach der Umstellung wird er nur noch aus dem Zweig `main` hier ausgeliefert, mit öffentlichem Protokoll. Unter [jury.unfld.app](https://jury.unfld.app/) nennt er dann den Stand, aus dem er kommt. Diese Angabe macht er aber selbst. Wer Zugang zu unserem Cloudflare-Konto hat, könnte theoretisch etwas anderes hochladen, und das könntest du von außen nicht sehen. Wenn dir das nicht reicht, lass den Schalter aus. Alle Challenges zählen auch ohne Bewertung.
+**Beim Worker: Das geht nur teilweise.** Seit dem 31.12.2026 liefern wir ihn aus dem Zweig `main` hier aus, das Protokoll dazu ist öffentlich. Unter [jury.unfld.app](https://jury.unfld.app/) nennt er den Stand, aus dem er kommt. Diese Angabe macht er aber selbst. Wer Zugang zu unserem Cloudflare-Konto hat, könnte theoretisch etwas anderes hochladen, und das könntest du von außen nicht sehen. Wenn dir das nicht reicht, lass den Schalter aus. Alle Challenges zählen auch ohne Bewertung.
 
 ## Mitlesen, melden
 
@@ -61,4 +57,4 @@ UNFLD is a free alpha test. Two features send data to other services, and both s
 
 - **Photo:** your phone redraws the photo (960 px at most, no metadata) and sends it to our Cloudflare Worker, which adds the task and the secret key, asks OpenAI fixed questions about it and works out the score from the answers. It is sent once, or a second time if OpenAI reports an outage. The Worker does not store or log the photo, and our own server never receives it. OpenAI says it does not train on API data and keeps abuse monitoring logs for up to 30 days, longer in some cases.
 - **Location:** your browser sends your location and destination straight to the routing service of FOSSGIS e.V., which logs requests. We do not know for how long.
-- **Is this the code that runs?** For the app you can check it yourself with `node werkzeuge/pruefen.mjs`. The Worker is not deployed from this repository yet (as of 31 December 2026). Once it is, it will report its commit, but that is its own statement and not proof.
+- **Is this the code that runs?** For the app you can check it yourself with `node werkzeuge/pruefen.mjs`. The Worker is deployed from this repository and reports its commit, but that is its own statement and not proof.

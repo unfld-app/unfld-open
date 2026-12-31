@@ -1,10 +1,11 @@
-# Vergleicht, was online läuft, mit diesem Repository. Braucht keine Zugangsdaten, jeder kann es selbst ausführen.
-# Bis der Worker von hier ausgeliefert wird, startet der Vergleich nur von Hand. Danach läuft er täglich.
+# Vergleicht täglich, was online läuft, mit diesem Repository. Braucht keine Zugangsdaten, jeder kann es selbst ausführen.
 name: Stimmt der Stand?
 on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: "17 5 * * *"
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,7 +19,7 @@ jobs:
           persist-credentials: false
       - run: node --test worker/worker.test.js
   online:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

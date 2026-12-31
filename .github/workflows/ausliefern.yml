@@ -1,7 +1,9 @@
-# Liefert den Worker jury.unfld.app aus: main → Tests → Cloudflare → Abnahme mit fünf echten Fotos.
-# Noch nicht in Betrieb, siehe README. Bis zur Umstellung startet der Ablauf nur von Hand.
+# Einziger Weg, den Worker jury.unfld.app zu ändern. Liefert ihn aus: main → Tests → Cloudflare → Abnahme mit fünf echten Fotos.
 name: Worker ausliefern
 on:
+  push:
+    branches: [main]
+    paths: [worker/**, .github/workflows/ausliefern.yml]
   workflow_dispatch:
 permissions:
   contents: read
