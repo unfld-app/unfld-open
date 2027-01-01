@@ -6,6 +6,8 @@ UNFLD ist ein kostenloser Alpha-Test. Zwei Funktionen schicken etwas an fremde D
 
 ## Dein Foto
 
+Bei Foto-Challenges zu einem Ort vergleicht dein Handy das Bild selbst mit einem Vorbild. Das Foto bleibt dabei auf dem Gerät, auch wenn die KI-Jury aus ist. Code: [`app/lens.js`](app/lens.js). Nur bei den übrigen Foto-Challenges kannst du die KI-Jury fragen, und dann geht das Foto diesen Weg:
+
 ```
 Handy  →  Cloudflare Worker (jury.unfld.app)  →  OpenAI
           prüft, ergänzt Aufgabe und Schlüssel
@@ -55,6 +57,7 @@ Fehler oder Fragen gern an service@unfld.app. Schlüssel und Passwörter stehen 
 
 UNFLD is a free alpha test. Two features send data to other services, and both stay off until you switch them on.
 
-- **Photo:** your phone redraws the photo (960 px at most, no metadata) and sends it to our Cloudflare Worker, which adds the task and the secret key, asks OpenAI fixed questions about it and works out the score from the answers. It is sent twice at the same time, once for the task and once only to ask whether people are visible. If OpenAI reports an outage, the affected request is repeated once. The Worker does not store or log the photo, and our own server never receives it. OpenAI says it does not train on API data and keeps abuse monitoring logs for up to 30 days, longer in some cases.
+- **Photo comparison:** in photo challenges at places, your phone compares the picture with an example itself. The photo stays on your device ([`app/lens.js`](app/lens.js)).
+- **Photo for the AI jury:** in the other photo challenges, your phone redraws the photo (960 px at most, no metadata) and sends it to our Cloudflare Worker, which adds the task and the secret key, asks OpenAI fixed questions about it and works out the score from the answers. It is sent twice at the same time, once for the task and once only to ask whether people are visible. If OpenAI reports an outage, the affected request is repeated once. The Worker does not store or log the photo, and our own server never receives it. OpenAI says it does not train on API data and keeps abuse monitoring logs for up to 30 days, longer in some cases.
 - **Location:** your browser sends your location and destination straight to the routing services of FOSSGIS e.V.: `routing.openstreetmap.de` on foot, `valhalla1.openstreetmap.de` by bike. The first logs requests, and we assume the second does too. We do not know for how long.
 - **Is this the code that runs?** For the app you can check it yourself with `node werkzeuge/pruefen.mjs`. The Worker is deployed from this repository and reports its commit, but that is its own statement and not proof.
