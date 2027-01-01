@@ -8,7 +8,7 @@ let failed = 0
 const check = (ok, what) => { if (!ok) failed++; console.log(ok ? 'gleich  ' : 'ANDERS  ', what) }
 const load = async url => { const r = await fetch(url, { cache: 'no-store' }); if (!r.ok) throw Error(url + ': ' + r.status); return r.text() }
 
-for (const file of ['jury.js', 'lens.js', 'directions.js']) check(await load(app + file) === here('app/' + file), 'app/' + file)
+for (const file of ['lens.js', 'consent.js', 'directions.js']) check(await load(app + file) === here('app/' + file), 'app/' + file)
 const live = await load(app + 'app.js')
 for (const block of here('app/auszug.js').split(/\n\n+/).filter(b => !b.startsWith('//'))) check(live.includes(block.trimEnd()), 'app/auszug.js: ' + block.split('\n')[0].slice(0, 70))
 

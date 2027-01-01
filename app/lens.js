@@ -1,8 +1,7 @@
-// Foto-Challenge im Handy: vergleicht das Kamerabild laufend mit dem Vorbild der Challenge. Kein Bild verlässt das Gerät, auch ohne Zustimmung zur KI-Jury.
-// Das versprechen `optIn` in app.js und der Datenschutztext in legal.js, geprüft in tests/kamera.browser.mjs.
+// Foto-Challenge im Handy: vergleicht das Kamerabild laufend mit dem Vorbild der Challenge. Kein Bild verlässt das Gerät.
+// Das verspricht der Datenschutztext in legal.js, geprüft in tests/kamera.browser.mjs.
 // Bibliothek und Modell liegen bei den Probeseiten und kommen erst beim Öffnen der Kamera (rund 14 MB).
-// deploy-live.yml liefert genau diese Dateien auch auf unfld.app aus. Mit `false` kommt der frühere Ablauf mit der KI-Jury zurück.
-export const lensOpen=()=>true
+// deploy-live.yml liefert genau diese Dateien auch auf unfld.app aus.
 const at=path=>new URL(path,document.baseURI).href
 let ready=null
 async function unzip(path,type){

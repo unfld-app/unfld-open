@@ -1,31 +1,19 @@
-# Foto-Jury hinter jury.unfld.app. Veröffentlicht wird nur über .github/workflows/ausliefern.yml.
+# Absage unter jury.unfld.app. Veröffentlicht wird nur über .github/workflows/ausliefern.yml.
 name = "unfld-jury"
 main = "worker.js"
 compatibility_date = "2026-12-01"
 workers_dev = false
 
-# Fotos von Nutzern: keine Protokolle, auch nicht zur Fehlersuche.
 [observability]
 enabled = false
 
-[vars]
-MODEL = "gpt-6-luna"
-BRIEFS = "https://dev.unfld.app/app/jury.json"
-ORIGINS = "https://dev.unfld.app https://www.unfld.app https://unfld.app https://neu.unfld.app"
-DAILY_LIMIT = 2000
 # STAND (der Commit) und QUELLTEXT (dieses Repository) setzt ausliefern.yml.
-
-[[ratelimits]]
-name = "PER_MINUTE"
-namespace_id = "4010"
-simple = { limit = 10, period = 60 }
-
-[[durable_objects.bindings]]
-name = "DAY"
-class_name = "DayCounter"
 
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["DayCounter"]
 
-# OPENAI_JURY_KEY liegt als Secret bei Cloudflare. Nie hier eintragen.
+# Der Tageszähler (Datum und Anzahl der Fotos) wird mit gelöscht.
+[[migrations]]
+tag = "v2"
+deleted_classes = ["DayCounter"]

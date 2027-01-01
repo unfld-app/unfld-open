@@ -1,4 +1,4 @@
-# Einziger Weg, den Worker jury.unfld.app zu ändern. Liefert ihn aus: main → Tests → Cloudflare → Abnahme mit sechs echten Fotos.
+# Einziger Weg, den Worker jury.unfld.app zu ändern. Liefert ihn aus: main → Tests → Cloudflare → Abnahme.
 name: Worker ausliefern
 on:
   push:
@@ -27,7 +27,6 @@ jobs:
           node-version: 22
       - run: npm ci --ignore-scripts
       - run: npm test
-      # Der Schlüssel für OpenAI bleibt bei Cloudflare. Dieser Ablauf bekommt ihn nie zu sehen.
       - name: Ausliefern
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

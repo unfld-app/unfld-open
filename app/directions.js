@@ -2,6 +2,7 @@
 // Beides sind Gemeinschaftsserver des FOSSGIS e.V.: höchstens eine Anfrage pro Sekunde, keine starke Nutzung, keine Garantie.
 // Zu Fuß rechnet OSRM. Das Rad rechnet Valhalla, weil das Radprofil des OSRM-Servers Abschnitte mit über 60 km/h ansetzt und dafür Umwege fährt.
 // Für viele Nutzer braucht UNFLD einen eigenen Server. Dann ändern sich nur diese Adressen.
+import {mustMay} from './consent.js'
 const footUrl='https://routing.openstreetmap.de/routed-foot/route/v1/foot/', bikeUrl='https://valhalla1.openstreetmap.de/route'
 // Hauptschalter für alle. Gefragt wird nur, wenn der Nutzer zustimmt (allowed('way') in app.js).
 // Wer ihn auf false stellt, muss den Datenschutztext in legal.js anpassen.
@@ -12,10 +13,12 @@ const pause=1100, reach=400
 const known=new Map()
 let queue=Promise.resolve(), lastAsk=0
 
-async function request(url,signal,headers){
+async function request(url,signal,headers,may){
+  // Vor dem Warten, damit Widerrufenes die Schlange nicht aufhält, und danach, direkt vor dem Versand.
+  mustMay(may)
   const wait=lastAsk+pause-Date.now()
   if(wait>0)await new Promise(ok=>setTimeout(ok,wait))
-  signal?.throwIfAborted()
+  signal?.throwIfAborted();mustMay(may)
   lastAsk=Date.now()
   const response=await fetch(url,{...headers&&{headers},signal:signal?AbortSignal.any?.([signal,AbortSignal.timeout(8000)])??signal:AbortSignal.timeout(8000)})
   // „Kein Weg gefunden“ kommt als 400 mit JSON.
@@ -23,17 +26,19 @@ async function request(url,signal,headers){
   return response.json()
 }
 // points: [[lon,lat],…]. Liefert je Abschnitt {mode,m,s,line,steps} oder null, wo ein Punkt zu weit vom nächsten Weg liegt.
-// Fehler tragen kind: none (kein Weg) oder down (Dienst oder Netz).
-export async function askWay(points,mode,signal){
+// may() sagt, ob die Zustimmung noch gilt. Ohne may wird nichts gesendet, auch kein neuer Versuch.
+// Fehler tragen kind: none (kein Weg), down (Dienst oder Netz) oder off (keine Zustimmung mehr).
+export async function askWay(points,mode,signal,may){
   const path=points.map(p=>p.map(n=>n.toFixed(5)).join()).join(';'), key=mode+path
   if(known.has(key))return known.get(key)
   const bike=mode==='bike', url=bike?bikeUrl+'?json='+encodeURIComponent(JSON.stringify({locations:points.map(([lon,lat])=>({lon:+lon.toFixed(5),lat:+lat.toFixed(5)})),costing:'bicycle',costing_options:{bicycle:bikeOptions}})):footUrl+path+'?overview=false&geometries=geojson&steps=true'
   // Der Server lässt einzelne Verbindungen fallen. Ein neuer Versuch hilft meist.
-  const attempt=left=>request(url,signal,bike&&{'X-Client-Id':'unfld.app'}).catch(error=>{if(!left||signal?.aborted||error.status===429)throw error;return attempt(left-1)})
+  const attempt=left=>request(url,signal,bike&&{'X-Client-Id':'unfld.app'},may).catch(error=>{if(!left||signal?.aborted||error.kind==='off'||error.status===429)throw error;return attempt(left-1)})
   const job=queue.then(()=>attempt(2))
   queue=job.catch(()=>{})
   let data
-  try{data=await job}catch(error){throw Object.assign(Error(error.message),{kind:'down'})}
+  try{data=await job}catch(error){throw Object.assign(Error(error.message),{kind:error.kind||'down'})}
+  mustMay(may)
   if(bike?!data.trip:data.code!=='Ok')throw Object.assign(Error('Routing: '+(data.code||data.error)),{kind:'none'})
   const near=bike?null:data.waypoints.map(w=>w.distance<=reach)
   let odd=false
