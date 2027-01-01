@@ -3,6 +3,7 @@
 // Zu Fuß rechnet OSRM. Das Rad rechnet Valhalla, weil das Radprofil des OSRM-Servers Abschnitte mit über 60 km/h ansetzt und dafür Umwege fährt.
 // Für viele Nutzer braucht UNFLD einen eigenen Server. Dann ändern sich nur diese Adressen.
 import {mustMay} from './consent.js'
+import {translate} from './i18n.js'
 const footUrl='https://routing.openstreetmap.de/routed-foot/route/v1/foot/', bikeUrl='https://valhalla1.openstreetmap.de/route'
 // Hauptschalter für alle. Gefragt wird nur, wenn der Nutzer zustimmt (allowed('way') in app.js).
 // Wer ihn auf false stellt, muss den Datenschutztext in legal.js anpassen.
@@ -100,9 +101,9 @@ const TURNS={left:['links abbiegen','turn left'],right:['rechts abbiegen','turn 
 const upper=s=>s[0].toUpperCase()+s.slice(1)
 // Eine Anweisung in Worten, zum Beispiel „Links abbiegen: Via Roma“.
 export function sayStep(step,lang='de'){
-  const T=(de,en)=>lang==='en'?en:de
+  const T=(de,en)=>translate(lang,de,en)
   if(step.type==='arrive')return T('Ziel erreicht','You have arrived')
-  const text=step.type==='depart'?T('Start','Start'):step.exit?T('Im Kreisverkehr die '+step.exit+'. Ausfahrt nehmen','At the roundabout take exit '+step.exit):upper((TURNS[step.turn]||TURNS.straight)[lang==='en'?1:0])
+  const text=step.type==='depart'?T('Start','Start'):step.exit?T('Im Kreisverkehr die '+step.exit+'. Ausfahrt nehmen','At the roundabout take exit '+step.exit):upper(T(...TURNS[step.turn]||TURNS.straight))
   return text+(step.name?': '+step.name:'')+(step.push?T(' (Rad schieben)',' (push your bike)'):'')
 }
 export const stepIcon=step=>step.type==='arrive'?'pin':/left/.test(step.turn)?'turnleft':/right/.test(step.turn)?'turnright':step.turn==='uturn'?'restart':'straight'
