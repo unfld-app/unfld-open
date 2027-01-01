@@ -9,6 +9,8 @@ const check = (ok, what) => { if (!ok) failed++; console.log(ok ? 'gleich  ' : '
 const load = async url => { const r = await fetch(url, { cache: 'no-store' }); if (!r.ok) throw Error(url + ': ' + r.status); return r.text() }
 
 for (const file of ['lens.js', 'consent.js', 'directions.js']) check(await load(app + file) === here('app/' + file), 'app/' + file)
+// Der Stand der App (TEST_BUILD) wird erst beim Veröffentlichen eingesetzt.
+check((await load(app + 'testlog.js')).replace(/(TEST_BUILD=')[0-9a-f]+'/, "$1__BUILD__'") === here('app/testlog.js'), 'app/testlog.js')
 const live = await load(app + 'app.js')
 for (const block of here('app/auszug.js').split(/\n\n+/).filter(b => !b.startsWith('//'))) check(live.includes(block.trimEnd()), 'app/auszug.js: ' + block.split('\n')[0].slice(0, 70))
 
