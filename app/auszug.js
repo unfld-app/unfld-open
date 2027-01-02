@@ -89,19 +89,19 @@ async function routeTrip(moving=false){
 function wayOff(mine){Object.assign(mine,{ask:null,way:null,status:'off'});cameraKey='';showTrip();followTrip()}
 
 function followTrip(){
-  const on=trip?.live&&trip.status==='ready'&&state.way===trip.id&&onMap()&&!!navigator.geolocation?.watchPosition
+  const on=trip?.live&&['ready','off','down','none'].includes(trip.status)&&state.way===trip.id&&onMap()&&!!navigator.geolocation?.watchPosition
   if(on&&watcher===null)watcher=navigator.geolocation.watchPosition(moved,()=>{},{enableHighAccuracy:true,maximumAge:5000})
   if(!on&&watcher!==null){navigator.geolocation.clearWatch(watcher);watcher=null}
 }
 
 function moved({coords}){
-  if(!trip?.way||trip.arrived||(coords.accuracy||0)>100)return
+  if(!trip?.live||trip.status==='load'||trip.arrived||(coords.accuracy||0)>100)return
   state.geo={latitude:coords.latitude,longitude:coords.longitude};cameraKey=cameraId()
-  const here=[coords.longitude,coords.latitude], {at,off}=progressOn(trip.way.line,here)
+  const here=[coords.longitude,coords.latitude], {at,off}=trip.way?progressOn(trip.way.line,here):{at:0,off:0}
   trip.at=at;trip.start=here
   if(distanceKm(obj(trip.id),state.geo)<.03){trip.arrived=true;note('directions: arrived',trip.id,testName(trip.id))}
   else if(off>50+(coords.accuracy||0)&&Date.now()-trip.asked>20000)routeTrip(true)
-  if(onMap()){renderTrip();drawMap()}
+  if(onMap()){renderTrip();if(!trip.way&&realMap&&$('#mapviewport').classList.contains('live'))drawWay();drawMap()}
 }
 
 function endTrip(){trip?.ask?.abort();trip=null;followTrip()}
