@@ -6,9 +6,12 @@ const TEST_SLOT='unfld-testprotokoll', TEST_MAX=5000
 export const TEST_BUILD='__BUILD__'
 // Kurze Kennung des Testlaufs, nie ein Name. Wer dahinter steht, steht nur im Testplan.
 export const isTestCode=x=>/^[A-Za-z]\d{1,3}$/.test(x||'')
+// S1 bis S999: Ein Programm spielt den Test durch. Es gibt niemanden, der zustimmen könnte, und das Protokoll gehört zu keiner Person.
+export const isSimulation=x=>/^S\d{1,3}$/i.test(x||'')
+const mayLog=(code,consent)=>isSimulation(code)?!!consent?.simulated:!!consent?.join
 let testRecord=readTest(), testLost=false
 function readTest(){
-  try{const x=JSON.parse(localStorage.getItem(TEST_SLOT));return isTestCode(x?.code)&&x.consent?.join&&Array.isArray(x.entries)?x:null}catch{return null}
+  try{const x=JSON.parse(localStorage.getItem(TEST_SLOT));return isTestCode(x?.code)&&mayLog(x.code,x.consent)&&Array.isArray(x.entries)?x:null}catch{return null}
 }
 function writeTest(){
   try{localStorage.setItem(TEST_SLOT,JSON.stringify(testRecord));testLost=false}catch{testLost=true}
@@ -26,10 +29,13 @@ export const testUnsaved=()=>testLost
 export const testCount=()=>testRecord?.entries.length||0
 // Derselbe Link setzt ein begonnenes Protokoll fort, auch ein anderer löscht nichts.
 export function startTest(code,consent){
-  if(!consent?.join)return
+  if(!mayLog(code,consent))return
+  // Ein simulierter Durchgang und der Test einer Person teilen sich nie ein Protokoll. Das einer Person bleibt immer stehen.
+  if(testRecord&&isSimulation(code)!==isSimulation(testCode())){if(isSimulation(code))return;endTest()}
   const was=testCode(), before=testConsent()
   testRecord={code,consent,entries:testRecord?.entries||[]};writeTest()
-  if(before?.version!==consent.version||before.photos!==consent.photos)note('consent given',consent.version,consentText(consent))
+  if(isSimulation(code)){if(!before)note('simulated run','','no person takes part')}
+  else if(before?.version!==consent.version||before.photos!==consent.photos)note('consent given',consent.version,consentText(consent))
   note('test link opened','',was&&was!==code?'was '+was+', now '+code:code)
 }
 export function endTest(){testRecord=null;testLost=false;try{localStorage.removeItem(TEST_SLOT)}catch{}}
